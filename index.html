@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>تحدي الفيزياء ⚡</title>
+<style>
+body { font-family: Tahoma; background: linear-gradient(to bottom,#141e30,#243b55); color:white; text-align:center; direction:rtl; margin:0;}
+.container { background:white;color:black;margin:40px auto;padding:20px;width:90%;max-width:450px;border-radius:15px;box-shadow:0 0 20px rgba(0,0,0,0.4);}
+.timer { font-size:20px;font-weight:bold;color:#d32f2f;margin-bottom:10px;transition:0.5s; padding:5px; border-radius:8px;}
+button { width:100%; padding:14px; margin:6px 0; font-size:16px;border:none;border-radius:10px;cursor:pointer; transition:0.3s, background 0.5s;}
+button:hover {transform: scale(1.05);opacity:0.9;}
+button:active {transform: scale(0.97);}
+.correct { background:#4CAF50; color:white;}
+.wrong { background:#f44336; color:white;}
+#score { margin-top:15px; font-weight:bold;}
+#result { font-size:18px; margin-top:10px;}
+#stageButtons button {width:48%; display:inline-block; margin:5px 1%;}
+#stageMessage {margin-top:10px; font-weight:bold; color:#d32f2f;}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="timer" id="timer">⏱️ 10</div>
+  <h2 id="question"></h2>
+
+  <button id="btn0" onclick="checkAnswer(0)"></button>
+  <button id="btn1" onclick="checkAnswer(1)"></button>
+  <button id="btn2" onclick="checkAnswer(2)"></button>
+  <button id="btn3" onclick="checkAnswer(3)"></button>
+
+  <div id="result"></div>
+  <div id="score">النقاط: 0</div>
+
+  <div id="stageButtons" style="display:none;">
+    <button onclick="restartStage1()">إعادة المرحلة الأولى 🔄</button>
+    <button id="nextStageBtn" onclick="startStage2()" style="display:none;">المرحلة التالية 🚀</button>
+  </div>
+  <div id="stageMessage"></div>
+</div>
+
+<script>
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(freq,duration){const osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.connect(gain);gain.connect(audioCtx.destination);osc.frequency.value=freq;osc.type="sine";gain.gain.value=1;osc.start();setTimeout(()=>osc.stop(),duration);}
+function soundCorrect(){playSound(800,200);}
+function soundWrong(){playSound(200,300);}
+function soundNext(){playSound(500,150);}
+function soundClock(){playSound(1000,150);}
+
+let stage=1;
+let index=0;
+let score=0;
+let time=10;
+let timerInterval;
+
+// 🟢 مخزن 20 سؤال لكل مرحلة
+const stage1Pool = [
+  {q:"ما وحدة قياس القوة؟", o:["نيوتن","جول","كيلوجرام","واط"], a:0},
+  {q:"ما وحدة قياس الكتلة؟", o:["نيوتن","متر","كيلوجرام","جول"], a:2},
+  {q:"ما وحدة قياس السرعة؟", o:["نيوتن","متر/ثانية","جول","واط"], a:1},
+  {q:"ما وحدة قياس الزمن؟", o:["ثانية","متر","نيوتن","جول"], a:0},
+  {q:"ما وحدة قياس الشغل؟", o:["واط","نيوتن","جول","أوم"], a:2},
+  {q:"ما وحدة قياس الطاقة؟", o:["جول","واط","نيوتن","كولوم"], a:0},
+  {q:"ما وحدة قياس الضغط؟", o:["باسكال","نيوتن","جول","واط"], a:0},
+  {q:"ما وحدة قياس التردد؟", o:["هرتز","جول","نيوتن","واط"], a:0},
+  {q:"ما وحدة قياس التسارع؟", o:["متر/ثانية²","نيوتن","ثانية","واط"], a:0},
+  {q:"ما وحدة قياس المقاومة الكهربائية؟", o:["أوم","واط","جول","فولت"], a:0},
+  {q:"ما قانون نيوتن الأول؟", o:["القوة=الكتلة×التسارع","الجسم يبقى ساكنًا أو يتحرك بسرعة ثابتة إلا إذا أثرت قوة","الطاقة لا تفنى","الجهد=التيار×المقاومة"], a:1},
+  {q:"ما قانون نيوتن الثاني؟", o:["القوة=الكتلة×التسارع","الطاقة لا تفنى","السرعة ثابتة","P=mv"], a:0},
+  {q:"ما قانون نيوتن الثالث؟", o:["لكل فعل رد فعل مساوي ومعاكس","الطاقة لا تفنى","V=IR","P=mv"], a:0},
+  {q:"ما وحدة قياس العجلة؟", o:["متر/ث²","كيلوجرام","نيوتن","جول"], a:0},
+  {q:"ما وحدة قياس الشغل؟", o:["جول","واط","نيوتن","أوم"], a:0},
+  {q:"ما وحدة قياس القدرة؟", o:["واط","نيوتن","جول","أوم"], a:0},
+  {q:"ما وحدة قياس الجهد الكهربائي؟", o:["فولت","أوم","واط","كولوم"], a:0},
+  {q:"ما وحدة قياس الشحنة؟", o:["كولوم","أوم","واط","فولت"], a:0},
+  {q:"ما قانون حفظ الطاقة؟", o:["الطاقة لا تفنى ولا تستحدث","F=ma","P=mv","V=IR"], a:0},
+  {q:"إذا تحرك جسم بسرعة ثابتة، ما التسارع؟", o:["0","1","9.8","F/m"], a:0}
+];
+
+const stage2Pool = [
+  {q:"ما القانون الذي يربط القوة بالكتلة والتسارع؟", o:["F=ma","E=mc²","P=mv","V=IR"], a:0},
+  {q:"ما وحدة قياس الشحنة الكهربائية؟", o:["كولوم","أوم","واط","فولت"], a:0},
+  {q:"إذا تحرك جسم بسرعة ثابتة، ما التسارع؟", o:["0","1","9.8","F/m"], a:0},
+  {q:"ما قانون حفظ الطاقة؟", o:["الطاقة لا تفنى ولا تستحدث","F=ma","P=mv","V=IR"], a:0},
+  {q:"ما وحدة قياس الجهد الكهربائي؟", o:["فولت","أوم","واط","كولوم"], a:0},
+  {q:"ما قانون نيوتن الأول؟", o:["الجسم يبقى ساكنًا أو يتحرك بسرعة ثابتة إلا إذا أثرت قوة","القوة=الكتلة×التسارع","الطاقة لا تفنى","V=IR"], a:0},
+  {q:"ما قانون نيوتن الثاني؟", o:["القوة=الكتلة×التسارع","الطاقة لا تفنى","السرعة ثابتة","P=mv"], a:0},
+  {q:"ما قانون نيوتن الثالث؟", o:["لكل فعل رد فعل مساوي ومعاكس","الطاقة لا تفنى","V=IR","P=mv"], a:0},
+  {q:"ما وحدة قياس المقاومة؟", o:["أوم","واط","جول","فولت"], a:0},
+  {q:"ما وحدة قياس القدرة؟", o:["واط","نيوتن","جول","أوم"], a:0},
+  {q:"ما قانون كولوم؟", o:["F=k*q1*q2/r²","E=mc²","F=ma","V=IR"], a:0},
+  {q:"ما وحدة قياس التيار الكهربائي؟", o:["أمبير","أوم","واط","فولت"], a:0},
+  {q:"ما القانون الذي يربط الجهد بالتيار والمقاومة؟", o:["V=IR","F=ma","E=mc²","P=mv"], a:0},
+  {q:"ما وحدة قياس التردد؟", o:["هرتز","جول","نيوتن","واط"], a:0},
+  {q:"ما قانون حفظ الزخم؟", o:["الزخم محفوظ","F=ma","E=mc²","V=IR"], a:0},
+  {q:"إذا سقط جسم من ارتفاع، ما التسارع؟", o:["9.8 م/ث²","0","1","F/m"], a:0},
+  {q:"ما وحدة قياس السرعة؟", o:["متر/ث","نيوتن","جول","واط"], a:0},
+  {q:"ما قانون الطاقة الحركية؟", o:["KE=1/2mv²","F=ma","E=mc²","V=IR"], a:0},
+  {q:"ما وحدة قياس الضغط؟", o:["باسكال","نيوتن","جول","واط"], a:0},
+  {q:"ما قانون أوم؟", o:["V=IR","F=ma","P=mv","E=mc²"], a:0}
+];
+
+// 🟢 دالة اختيار 5 أسئلة عشوائية من المخزن
+function pickRandom(pool){
+  let copy = [...pool];
+  let picked = [];
+  for(let i=0;i<5;i++){
+    const idx = Math.floor(Math.random()*copy.length);
+    picked.push(copy[idx]);
+    copy.splice(idx,1);
+  }
+  return picked;
+}
+
+let currentQuiz = pickRandom(stage1Pool);
+
+// 🟢 تحميل السؤال
+function loadQuestion(){
+  if(index>=currentQuiz.length){
+    if(stage===1){
+      const stageMsg = document.getElementById("stageMessage");
+      const nextBtn = document.getElementById("nextStageBtn");
+      document.getElementById("stageButtons").style.display="block";
+      if(score>=30){
+        nextBtn.style.display="inline-block";
+        stageMsg.innerText="🎉 مبروك! يمكنك الانتقال للمرحلة التالية";
+      } else {
+        nextBtn.style.display="none";
+        stageMsg.innerText="📌 تحتاج 30 نقطة على الأقل للانتقال للمرحلة التالية";
+      }
+    } else {
+      document.querySelector(".container").innerHTML =
+      `<h2>🎉 انتهى التحدي</h2><p>مجموع نقاطك: <strong>${score}</strong></p><p>أداء ممتاز 👏</p>`;
+    }
+    return;
+  }
+
+  time=(stage===1?10:17);
+  updateTimerVisual();
+  document.getElementById("question").innerText=currentQuiz[index].q;
+  for(let i=0;i<4;i++){
+    const btn=document.getElementById("btn"+i);
+    btn.innerText=currentQuiz[index].o[i];
+    btn.className="";
+    // ألوان متدرجة خضراء
+    btn.style.background = `linear-gradient(to right,#4CAF50, #81C784)`;
+  }
+  document.getElementById("result").innerText="";
+  document.getElementById("score").innerText="النقاط: "+score;
+
+  startTimer();
+}
+
+// 🟢 عداد الوقت متدرج اللون
+function updateTimerVisual(){
+  const timerEl=document.getElementById("timer");
+  timerEl.innerText="⏱️ "+time;
+  let maxTime = stage===1?10:17;
+  let perc = time/maxTime;
+  if(perc>0.6) timerEl.style.background="green";
+  else if(perc>0.3) timerEl.style.background="yellow";
+  else timerEl.style.background="red";
+  timerEl.style.color="white";
+  timerEl.style.transition="0.5s";
+}
+
+// 🟢 عداد الوقت
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    time--;
+    updateTimerVisual();
+    if(stage===1 && time<=4 && time>0) soundClock();
+    if(time===0){
+      clearInterval(timerInterval);
+      soundWrong();
+      score-=5;
+      document.getElementById("result").innerText="⏰ انتهى الوقت!";
+      index++;
+      setTimeout(loadQuestion,1000);
+    }
+  },1000);
+}
+
+// 🟢 التحقق من الإجابة وتحريك الزر عند النقر
+function checkAnswer(choice){
+  clearInterval(timerInterval);
+  const btn=document.getElementById("btn"+choice);
+  btn.style.transform="scale(1.1)";
+  setTimeout(()=>{btn.style.transform="scale(1)";},200);
+  if(choice===currentQuiz[index].a){
+    score+=10;
+    btn.className="correct";
+    document.getElementById("result").innerText="صح ✅";
+    soundCorrect();
+  } else {
+    score-=5;
+    btn.className="wrong";
+    document.getElementById("result").innerText="خطأ ❌";
+    soundWrong();
+  }
+  index++;
+  setTimeout(loadQuestion,1000);
+}
+
+function restartStage1(){
+  stage=1; index=0; score=0;
+  currentQuiz=pickRandom(stage1Pool);
+  document.getElementById("stageButtons").style.display="none";
+  document.getElementById("stageMessage").innerText="";
+  loadQuestion();
+}
+
+function startStage2(){
+  stage=2; index=0;
+  currentQuiz=pickRandom(stage2Pool);
+  document.getElementById("stageButtons").style.display="none";
+  document.getElementById("stageMessage").innerText="";
+  loadQuestion();
+}
+
+loadQuestion();
+</script>
+
+</body>
+</html>
